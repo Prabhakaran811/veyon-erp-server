@@ -319,7 +319,7 @@ export const getEmployeeLeaveHistory = async (
     }).sort({ fromDate: -1 });
 
     const totalDays = leaves.reduce(
-      (sum, leave) => sum + leave.totalDays,
+      (sum, leave) => sum + (leave.totalDays ?? 0),
       0
     );
 
@@ -413,7 +413,7 @@ export const getMonthlyEmployeeLeaveReport = async (
       const daysInMonth = calculateWorkingDays(
         effectiveFrom,
         effectiveTo,
-        leave.duration
+        leave.duration ?? "Full Day"
       );
 
       const employeeId = employee?._id?.toString();
@@ -662,6 +662,186 @@ export const deleteEmployeeLeave = async (
     return res.status(500).json({
       success: false,
       message: "Failed to delete employee leave.",
+    });
+  }
+};
+
+
+// MARK EMPLOYEE ATTENDANCE
+export const markAttendance = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    // The frontend should send the logged-in employee's ID.
+    // In production, preferably get this from your JWT/auth middleware.
+    const { employeeId } = req.body;
+
+    if (!employeeId) {
+      return res.status(400).json({
+        success: false,
+        message: "Employee ID is required.",
+      });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(employeeId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid employee ID.",
+      });
+    }
+
+    // Get today's date according to Indian time.
+    const todayString = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+
+    // Your existing leave controller stores date-only values as UTC midnight.
+    const today = parseDate(todayString);
+
+    // Check whether the employee exists.
+    const employeeExists = await validateEmployee(employeeId);
+
+    if (!employeeExists) {
+      return res.status(404).json({
+        success: false,
+        message: "Employee not found.",
+      });
+    }
+
+    // Check whether the employee already has a leave record today.
+    const leaveExists = await EmployeeLeave.exists({
+      employee: employeeId,
+      recordType: "Leave",
+      fromDate: { $lte: today },
+      toDate: { $gte: today },
+    });
+
+    if (leaveExists) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "Attendance cannot be marked because this employee has a leave record today.",
+      });
+    }
+
+    // Prevent duplicate attendance for the same employee and date.
+    const existingAttendance = await EmployeeLeave.findOne({
+      employee: employeeId,
+      recordType: "Attendance",
+      fromDate: today,
+    });
+
+    if (existingAttendance) {
+      return res.status(409).json({
+        success: false,
+        message: "Attendance has already been marked for today.",
+        data: existingAttendance,
+      });
+    }
+
+    // Create attendance record in the existing EmployeeLeave collection.
+    const attendance = await EmployeeLeave.create({
+      employee: employeeId,
+      recordType: "Attendance",
+      status: "Present",
+      fromDate: today,
+      toDate: today,
+      markedAt: new Date(),
+      totalDays: 1,
+    });
+
+    const populatedAttendance = await EmployeeLeave.findById(
+      attendance._id
+    ).populate(
+      "employee",
+      "employeeCode employeeName department designation"
+    );
+
+    return res.status(201).json({
+      success: true,
+      message: "Attendance marked successfully.",
+      data: populatedAttendance,
+    });
+  } catch (error: any) {
+    console.error("Mark Attendance Error:", error);
+
+    // Handles duplicate-key errors if you add the unique index.
+    if (error?.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Attendance has already been marked for today.",
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to mark attendance.",
+    });
+  }
+};
+
+
+
+// GET TODAY'S EMPLOYEE ATTENDANCE
+export const getTodayAttendance = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    // Get today's date according to Indian time.
+    const todayString = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+
+    const today = parseDate(todayString);
+
+    const filter: Record<string, unknown> = {
+      recordType: "Attendance",
+      fromDate: today,
+    };
+
+    // Optional: fetch attendance for a particular employee.
+    const employeeId = req.query.employeeId
+      ? String(req.query.employeeId)
+      : undefined;
+
+    if (employeeId) {
+      if (!mongoose.Types.ObjectId.isValid(employeeId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid employee ID.",
+        });
+      }
+
+      filter.employee = employeeId;
+    }
+
+    const attendanceRecords = await EmployeeLeave.find(filter)
+      .populate(
+        "employee",
+        "employeeCode employeeName department designation"
+      )
+      .sort({ markedAt: 1 });
+
+    return res.status(200).json({
+      success: true,
+      date: todayString,
+      count: attendanceRecords.length,
+      data: attendanceRecords,
+    });
+  } catch (error) {
+    console.error("Get Today Attendance Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch today's attendance.",
     });
   }
 };

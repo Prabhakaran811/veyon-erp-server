@@ -297,3 +297,51 @@ export const deleteEmployee = async (
     });
   }
 };
+
+
+// GET EMPLOYEE BY EMPLOYEE CODE
+export const getEmployeeByCode = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  try {
+    const employeeCode = String(req.params.employeeCode)
+      .trim()
+      .toUpperCase();
+
+    if (!employeeCode) {
+      res.status(400).json({
+        success: false,
+        message: "Employee code is required"
+      });
+      return;
+    }
+
+    const employee = await Employee.findOne({
+      employeeCode
+    }).populate(
+      "reportingManager",
+      "employeeCode employeeName designation"
+    );
+
+    if (!employee) {
+      res.status(404).json({
+        success: false,
+        message: "Employee not found with this employee code"
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Employee details fetched successfully",
+      data: employee
+    });
+
+  } catch (error: any) {
+    res.status(500).json({
+      success: false,
+      message: error.message || "Failed to fetch employee details"
+    });
+  }
+};

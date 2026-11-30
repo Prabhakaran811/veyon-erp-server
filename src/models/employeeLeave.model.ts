@@ -10,13 +10,25 @@ export type LeaveType =
 
 export type LeaveDuration = "Full Day" | "Half Day";
 
+export type RecordType = "Leave" | "Attendance";
+
+export type AttendanceStatus = "Present" | "Absent";
+
 export interface IEmployeeLeave extends Document {
+  recordType: RecordType;
   employee: mongoose.Types.ObjectId;
-  leaveType: LeaveType;
+
+  // Leave fields
+  leaveType?: LeaveType;
   fromDate: Date;
   toDate: Date;
-  duration: LeaveDuration;
-  totalDays: number;
+  duration?: LeaveDuration;
+  totalDays?: number;
+
+  // Attendance fields
+  status?: AttendanceStatus;
+  markedAt?: Date;
+
   reason?: string;
   remarks?: string;
   recordedBy?: string;

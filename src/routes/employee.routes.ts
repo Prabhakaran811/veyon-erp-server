@@ -6,7 +6,8 @@ import {
   getEmployees,
   getEmployeeById,
   updateEmployee,
-  deleteEmployee
+  deleteEmployee,
+  getEmployeeByCode
 } from "../controllers/employee.controller";
 
 const router = Router();
@@ -16,5 +17,5 @@ router.get("/", getEmployees);
 router.get("/:id", getEmployeeById);
 router.put("/:id", updateEmployee);
 router.delete("/:id", deleteEmployee);
-
+router.get("/code/:employeeCode", getEmployeeByCode);
 export default router;

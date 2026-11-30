@@ -9,6 +9,8 @@ import {
   getMonthlyEmployeeLeaveReport,
   updateEmployeeLeave,
   deleteEmployeeLeave,
+  markAttendance,
+  getTodayAttendance,
 } from "../controllers/employeeLeave.controller";
 
 const router = Router();
@@ -33,5 +35,10 @@ router.put("/:id", updateEmployeeLeave);
 
 // Permanently delete leave
 router.delete("/:id", deleteEmployeeLeave);
+
+
+router.post("/attendance/mark", markAttendance);
+
+router.get("/attendance/today", getTodayAttendance);
 
 export default router;
