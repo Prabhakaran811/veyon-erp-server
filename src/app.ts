@@ -2,6 +2,8 @@
 import express from "express";
 import helmet from "helmet";
 import morgan from "morgan";
+import cors from "cors";
+
 import { env } from "./config/env";
 
 import customerRoutes from "./routes/customer.routes";
@@ -14,6 +16,26 @@ import employeeRoutes from "./routes/employee.routes";
 import employeeLeaveRoutes from "./routes/employeeLeave.routes";
 
 const app = express();
+
+// CORS Configuration
+const allowedOrigins = [
+  "http://localhost:4200",
+  "http://localhost:5173",
+  "http://localhost:8100"
+];
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error(`CORS blocked: ${origin}`));
+    }
+  },
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  credentials: true
+}));
 
 // Security middleware
 app.use(helmet());
