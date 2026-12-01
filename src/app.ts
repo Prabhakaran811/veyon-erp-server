@@ -22,7 +22,9 @@ const allowedOrigins = [
   "http://localhost:4200",
   "http://localhost:5173",
   "http://localhost:8100",
-  "https://iiot-erp.veyon.workers.dev"
+  "https://iiot-erp.veyon.workers.dev",
+    "https://localhost",
+  "http://localhost"
 ];
 
 app.use(cors({
