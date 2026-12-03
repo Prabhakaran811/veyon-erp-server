@@ -1,6 +1,8 @@
 
 import mongoose, { Document, Schema } from "mongoose";
 
+export const SHIFT_TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+
 export type EmployeeGender = "Male" | "Female" | "Other";
 
 export type EmployeeType =
@@ -31,6 +33,9 @@ export interface IEmployee extends Document {
   department: string;
   designation: string;
   employeeType: EmployeeType;
+  workingHoursPerDay?: number | null;
+  shiftStartTime?: string | null;
+  shiftEndTime?: string | null;
   joiningDate: Date;
   reportingManager?: mongoose.Types.ObjectId;
   employmentStatus: EmploymentStatus;
@@ -109,6 +114,17 @@ const employeeSchema = new Schema<IEmployee>(
       required: true,
       default: "Permanent"
     },
+
+    workingHoursPerDay: {
+      type: Number,
+      validate: {
+        validator: (hours: number | null) => hours === null || (Number.isFinite(hours) && hours > 0 && hours <= 24),
+        message: "Working hours per day must be greater than 0 and at most 24"
+      }
+    },
+
+    shiftStartTime: { type: String, match: SHIFT_TIME_PATTERN },
+    shiftEndTime: { type: String, match: SHIFT_TIME_PATTERN },
 
     joiningDate: {
       type: Date,

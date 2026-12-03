@@ -15,6 +15,34 @@ export type LeaveDuration = "Full Day" | "Half Day";
 export type RecordType = "Leave" | "Attendance";
 
 export type AttendanceStatus = "Present" | "Absent";
+export const SHIFT_PAUSE_KINDS = ["Break", "Lunch"] as const;
+export type ShiftPauseKind = typeof SHIFT_PAUSE_KINDS[number];
+
+export interface WorkShift {
+  startedAt: Date;
+  autoOutAt: Date;
+  endedAt?: Date;
+  closedAutomatically?: boolean;
+  open: boolean;
+  revision: number;
+  pauses: { kind: ShiftPauseKind; startedAt: Date; endedAt?: Date }[];
+}
+
+const pauseSchema = new Schema({
+  kind: { type: String, enum: SHIFT_PAUSE_KINDS, required: true },
+  startedAt: { type: Date, required: true },
+  endedAt: Date,
+}, { _id: false });
+
+const workShiftSchema = new Schema<WorkShift>({
+  startedAt: { type: Date, required: true },
+  autoOutAt: { type: Date, required: true },
+  endedAt: Date,
+  closedAutomatically: Boolean,
+  open: { type: Boolean, required: true },
+  revision: { type: Number, required: true },
+  pauses: { type: [pauseSchema], default: [] },
+}, { _id: false });
 
 // -------------------- INTERFACE --------------------
 
@@ -35,6 +63,7 @@ export interface IEmployeeLeave extends Document {
   // Attendance fields
   status?: AttendanceStatus;
   markedAt?: Date;
+  shift?: WorkShift;
 
   // Other fields
   reason?: string;
@@ -130,6 +159,7 @@ const employeeLeaveSchema = new Schema<IEmployeeLeave>(
         return this.recordType === "Attendance";
       },
     },
+    shift: workShiftSchema,
 
     // Leave Reason
     reason: {
@@ -153,6 +183,16 @@ const employeeLeaveSchema = new Schema<IEmployeeLeave>(
     timestamps: true,
   }
 );
+
+employeeLeaveSchema.index({ employee: 1, fromDate: 1 }, {
+  unique: true,
+  partialFilterExpression: { "shift.startedAt": { $exists: true } },
+});
+employeeLeaveSchema.index({ employee: 1 }, {
+  unique: true,
+  partialFilterExpression: { "shift.open": true },
+});
+employeeLeaveSchema.index({ "shift.open": 1, "shift.autoOutAt": 1 });
 
 // -------------------- MODEL --------------------
 

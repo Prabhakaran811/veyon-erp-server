@@ -14,6 +14,8 @@ import serviceBillRoutes from "./routes/serviceBill.routes";
 import customerPaymentRoutes from "./routes/customerPayment.routes";
 import employeeRoutes from "./routes/employee.routes";
 import employeeLeaveRoutes from "./routes/employeeLeave.routes";
+import workCalendarRoutes from "./routes/workCalendar.routes";
+import employeeWorkspaceRoutes from "./routes/employeeWorkspace.routes";
 
 const app = express();
 
@@ -37,7 +39,7 @@ app.use(cors({
     }
   },
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Calendar-Admin-Key"],
   credentials: true
 }));
 
@@ -60,6 +62,8 @@ app.use("/api/service-bills", serviceBillRoutes);
 app.use("/api/customer-payments", customerPaymentRoutes);
 app.use("/api/employees", employeeRoutes);
 app.use("/api/employee-leaves", employeeLeaveRoutes);
+app.use("/api/work-calendar", workCalendarRoutes);
+app.use("/api/employee-workspace", employeeWorkspaceRoutes);
 
 // Health check
 app.get("/api/health", (req, res) => {

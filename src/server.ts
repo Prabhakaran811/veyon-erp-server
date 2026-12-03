@@ -2,6 +2,8 @@
 import app from "./app";
 import connectDB from "./config/database";
 import { env } from "./config/env";
+import { startDailyAbsenceProcessing } from "./services/attendanceAbsence.service";
+import { startAutomaticClockOut } from "./services/workShift.service";
 
 const startServer = async (): Promise<void> => {
   try {
@@ -10,6 +12,8 @@ const startServer = async (): Promise<void> => {
 
     // Start Express server
     app.listen(env.PORT, () => {
+      startDailyAbsenceProcessing();
+      startAutomaticClockOut();
       console.log("--------------------------------");
       console.log("ERP Backend Started");
       console.log(`Port: ${env.PORT}`);

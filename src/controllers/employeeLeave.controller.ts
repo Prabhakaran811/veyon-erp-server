@@ -316,6 +316,7 @@ export const getEmployeeLeaveHistory = async (
 
     const leaves = await EmployeeLeave.find({
       employee: employeeId,
+      recordType: { $ne: "Attendance" },
     }).sort({ fromDate: -1 });
 
     const totalDays = leaves.reduce(
@@ -377,6 +378,7 @@ export const getMonthlyEmployeeLeaveReport = async (
 
     // Include records that overlap any part of this month.
     const leaves = await EmployeeLeave.find({
+      recordType: { $ne: "Attendance" },
       fromDate: { $lte: monthEnd },
       toDate: { $gte: monthStart },
     })

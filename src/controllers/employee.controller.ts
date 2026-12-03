@@ -2,7 +2,7 @@
 import { Request, Response } from "express";
 import mongoose from "mongoose";
 
-import Employee from "../models/employee.model";
+import Employee, { SHIFT_TIME_PATTERN } from "../models/employee.model";
 
 const employeeFields = [
   "employeeCode",
@@ -17,10 +17,29 @@ const employeeFields = [
   "department",
   "designation",
   "employeeType",
+  "workingHoursPerDay",
+  "shiftStartTime",
+  "shiftEndTime",
   "joiningDate",
   "reportingManager",
   "employmentStatus"
 ] as const;
+
+const validateWorkingHours = (value: unknown) => {
+  if (value == null) return;
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > 24) {
+    throw new Error("Working hours per day must be a number greater than 0 and at most 24");
+  }
+};
+
+const validateShiftTimes = (start: unknown, end: unknown) => {
+  if ((start === undefined && end === undefined) || (start === null && end === null)) return;
+  if (typeof start !== "string" || typeof end !== "string"
+    || !SHIFT_TIME_PATTERN.test(start) || !SHIFT_TIME_PATTERN.test(end)) {
+    throw new Error("Provide both shift times in HH:mm format, or clear both");
+  }
+  if (start === end) throw new Error("Shift start and end times must be different");
+};
 
 // Validate reporting manager
 const validateReportingManager = async (
@@ -72,6 +91,9 @@ export const createEmployee = async (
       });
       return;
     }
+
+    validateWorkingHours(body.workingHoursPerDay);
+    validateShiftTimes(body.shiftStartTime, body.shiftEndTime);
 
     if (body.reportingManager) {
       await validateReportingManager(body.reportingManager);
@@ -209,6 +231,9 @@ export const updateEmployee = async (
       });
       return;
     }
+
+    validateWorkingHours(body.workingHoursPerDay);
+    validateShiftTimes(body.shiftStartTime, body.shiftEndTime);
 
     if (body.reportingManager !== undefined) {
       await validateReportingManager(body.reportingManager, id);
