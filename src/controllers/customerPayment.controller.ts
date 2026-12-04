@@ -84,7 +84,7 @@ export const createCustomerPayment = async (
         throw new Error("SERVICE_BILL_NOT_FOUND");
       }
 
-      if (bill.approvalStatus !== "Approved") {
+      if (bill.documentType === "Proforma" || bill.approvalStatus !== "Approved") {
         throw new Error("SERVICE_BILL_NOT_APPROVED");
       }
 
@@ -292,6 +292,7 @@ export const getOutstandingInvoices = async (
   try {
     const bills = await Invoice.find({
       approvalStatus: "Approved",
+      documentType: { $ne: "Proforma" },
     })
       .populate("customer", "customerCode customerLegalName")
       .populate("project", "projectCode projectName")
@@ -449,7 +450,7 @@ export const updateCustomerPayment = async (
         payment.serviceBill
       ).session(session);
 
-      if (!bill) {
+      if (!bill || bill.documentType === "Proforma") {
         throw new Error("SERVICE_BILL_NOT_FOUND");
       }
 

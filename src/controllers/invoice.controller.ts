@@ -1,6 +1,7 @@
 
 import { Request, Response } from "express";
 import mongoose from "mongoose";
+import { createHash } from "node:crypto";
 
 import Invoice from "../models/invoice.model";
 import Customer from "../models/customer.model";
@@ -148,7 +149,7 @@ const populateInvoice = (id: string | mongoose.Types.ObjectId) =>
     .populate("project", "projectCode projectName");
 
 // CREATE SERVICE BILL
-export const createInvoice = async (
+export const createProforma = async (
   req: Request,
   res: Response
 ): Promise<void> => {
@@ -199,6 +200,7 @@ export const createInvoice = async (
     const financials = calculateBill(body);
 
     const bill = await Invoice.create({
+      documentType: "Proforma",
       invoiceNumber: body.invoiceNumber,
       invoiceDate: body.invoiceDate,
       paymentDueDate: body.paymentDueDate,
@@ -247,23 +249,63 @@ export const getInvoices = async (
   res: Response
 ): Promise<void> => {
   try {
-    const bills = await Invoice.find()
+    const proformas = req.path === "/proformas";
+    const bills = await Invoice.find(proformas ? { documentType: "Proforma" } : { documentType: { $ne: "Proforma" } })
       .populate("deliveryChallan", "challanNumber challanDate status")
       .populate("serviceReport", "serviceReportNumber serviceDate status")
       .populate("customer", "customerCode customerLegalName")
       .populate("project", "projectCode projectName")
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 }).lean();
+    const links = proformas ? await Invoice.find({ proformaId: { $in: bills.map((bill) => bill._id) } })
+      .select("proformaId").lean() : [];
+    const linked = new Map(links.map(({ _id, proformaId }) => [String(proformaId), _id]));
 
     res.status(200).json({
       success: true,
       count: bills.length,
-      data: bills
+      data: proformas ? bills.map((bill) => ({ ...bill, convertedInvoiceId: linked.get(String(bill._id)) })) : bills
     });
   } catch (error: any) {
     res.status(500).json({
       success: false,
       message: error.message || "Failed to fetch Service Bills"
     });
+  }
+};
+
+export const convertProforma = async (req: Request, res: Response): Promise<void> => {
+  const id = String(req.params.id);
+  if (!mongoose.isValidObjectId(id)) {
+    res.status(400).json({ message: "Invalid proforma ID." });
+    return;
+  }
+  const proforma = await Invoice.findOne({ _id: id, documentType: "Proforma" }).lean();
+  if (!proforma) {
+    res.status(404).json({ message: "Proforma invoice not found." });
+    return;
+  }
+  if (proforma.approvalStatus === "Cancelled" || proforma.approvalStatus === "Rejected") {
+    res.status(409).json({ message: "A cancelled or rejected proforma cannot be converted." });
+    return;
+  }
+  const linked = await Invoice.findOne({ proformaId: proforma._id });
+  if (linked) {
+    res.json({ data: linked });
+    return;
+  }
+  const { _id, createdAt, updatedAt, __v, ...data } = proforma;
+  const invoiceId = new mongoose.Types.ObjectId(createHash("sha256").update(`invoice:${_id}`).digest("hex").slice(0, 24));
+  try {
+    const invoice = await Invoice.create({
+      ...data, _id: invoiceId, proformaId: _id, documentType: "Invoice",
+      invoiceNumber: `INV-${proforma.invoiceNumber}`, approvalStatus: "Draft",
+    });
+    res.status(201).json({ data: invoice });
+  } catch (error) {
+    if (!(error instanceof mongoose.mongo.MongoServerError) || error.code !== 11000) throw error;
+    const existing = await Invoice.findOne({ proformaId: _id });
+    if (existing) res.json({ data: existing });
+    else res.status(409).json({ message: "The generated invoice number already exists." });
   }
 };
 
@@ -332,6 +374,10 @@ export const updateInvoice = async (
       return;
     }
 
+    if (existingBill.documentType === "Proforma" && await Invoice.exists({ proformaId: id })) {
+      res.status(409).json({ message: "A converted proforma cannot be edited." });
+      return;
+    }
     if (existingBill.approvalStatus !== "Draft") {
       res.status(400).json({
         success: false,
@@ -481,12 +527,14 @@ export const deleteInvoice = async (
       return;
     }
 
-    const bill = await Invoice.findByIdAndDelete(id);
+    const bill = await Invoice.findOneAndDelete({
+      _id: id, approvalStatus: "Draft", documentType: { $ne: "Proforma" }, proformaId: { $exists: false },
+    });
 
     if (!bill) {
       res.status(404).json({
         success: false,
-        message: "Service Bill not found"
+        message: "Only unlinked draft invoices can be deleted."
       });
       return;
     }

@@ -19,6 +19,8 @@ export interface IInvoiceItem {
 
 export interface IInvoice extends Document {
   invoiceNumber: string;
+  documentType?: "Proforma" | "Invoice";
+  proformaId?: mongoose.Types.ObjectId;
   invoiceDate: Date;
   paymentDueDate?: Date;
   approvalStatus: ApprovalStatus;
@@ -87,6 +89,8 @@ const serviceBillItemSchema = new Schema<IInvoiceItem>(
 
 const serviceBillSchema = new Schema<IInvoice>(
   {
+    documentType: { type: String, enum: ["Proforma", "Invoice"] },
+    proformaId: { type: Schema.Types.ObjectId, ref: "ServiceBill" },
     invoiceNumber: {
       type: String,
       required: true,
@@ -196,6 +200,11 @@ const serviceBillSchema = new Schema<IInvoice>(
     versionKey: false
   }
 );
+
+serviceBillSchema.index({ proformaId: 1 }, {
+  unique: true,
+  partialFilterExpression: { proformaId: { $type: "objectId" } },
+});
 
 const Invoice = mongoose.model<IInvoice>(
   "ServiceBill",

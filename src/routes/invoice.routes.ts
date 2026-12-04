@@ -2,7 +2,8 @@
 import { Router } from "express";
 
 import {
-  createInvoice,
+  createProforma,
+  convertProforma,
   getInvoices,
   getInvoiceById,
   updateInvoice,
@@ -11,7 +12,12 @@ import {
 
 const router = Router();
 
-router.post("/", createInvoice);
+router.post("/", (_req, res) => {
+  res.status(409).json({ message: "Create the invoice from a proforma invoice." });
+});
+router.get("/proformas", getInvoices);
+router.post("/proformas", createProforma);
+router.post("/proformas/:id/convert", convertProforma);
 router.get("/", getInvoices);
 router.get("/:id", getInvoiceById);
 router.put("/:id", updateInvoice);
