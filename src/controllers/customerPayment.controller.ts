@@ -6,7 +6,7 @@ import CustomerPayment, {
   PAYMENT_MODES,
 } from "../models/customerPayment.model";
 import InvoicePaymentBalance from "../models/invoicePaymentBalance.model";
-import ServiceBill from "../models/serviceBill.model";
+import Invoice from "../models/invoice.model";
 
 // CREATE CUSTOMER PAYMENT
 export const createCustomerPayment = async (
@@ -78,7 +78,7 @@ export const createCustomerPayment = async (
     let createdPayment: any;
 
     await session.withTransaction(async () => {
-      const bill = await ServiceBill.findById(serviceBill).session(session);
+      const bill = await Invoice.findById(serviceBill).session(session);
 
       if (!bill) {
         throw new Error("SERVICE_BILL_NOT_FOUND");
@@ -290,7 +290,7 @@ export const getOutstandingInvoices = async (
   res: Response
 ): Promise<void> => {
   try {
-    const bills = await ServiceBill.find({
+    const bills = await Invoice.find({
       approvalStatus: "Approved",
     })
       .populate("customer", "customerCode customerLegalName")
@@ -445,7 +445,7 @@ export const updateCustomerPayment = async (
       }
 
       // The invoice reference cannot be changed through this update.
-      const bill = await ServiceBill.findById(
+      const bill = await Invoice.findById(
         payment.serviceBill
       ).session(session);
 

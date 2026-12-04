@@ -8,7 +8,7 @@ export type ApprovalStatus =
   | "Rejected"
   | "Cancelled";
 
-export interface IServiceBillItem {
+export interface IInvoiceItem {
   serviceDescription: string;
   sacCode?: string;
   quantity: number;
@@ -17,7 +17,7 @@ export interface IServiceBillItem {
   amount: number;
 }
 
-export interface IServiceBill extends Document {
+export interface IInvoice extends Document {
   invoiceNumber: string;
   invoiceDate: Date;
   paymentDueDate?: Date;
@@ -34,7 +34,7 @@ export interface IServiceBill extends Document {
   customer: mongoose.Types.ObjectId;
   project?: mongoose.Types.ObjectId | null;
 
-  items: IServiceBillItem[];
+  items: IInvoiceItem[];
   serviceDescriptionSummary?: string;
   termsAndConditions?: string;
 
@@ -50,7 +50,7 @@ export interface IServiceBill extends Document {
   updatedAt: Date;
 }
 
-const serviceBillItemSchema = new Schema<IServiceBillItem>(
+const serviceBillItemSchema = new Schema<IInvoiceItem>(
   {
     serviceDescription: {
       type: String,
@@ -85,7 +85,7 @@ const serviceBillItemSchema = new Schema<IServiceBillItem>(
   { _id: true }
 );
 
-const serviceBillSchema = new Schema<IServiceBill>(
+const serviceBillSchema = new Schema<IInvoice>(
   {
     invoiceNumber: {
       type: String,
@@ -139,7 +139,7 @@ const serviceBillSchema = new Schema<IServiceBill>(
       type: [serviceBillItemSchema],
       required: true,
       validate: {
-        validator: (items: IServiceBillItem[]) =>
+        validator: (items: IInvoiceItem[]) =>
           Array.isArray(items) && items.length > 0,
         message: "At least one service item is required"
       }
@@ -197,9 +197,9 @@ const serviceBillSchema = new Schema<IServiceBill>(
   }
 );
 
-const ServiceBill = mongoose.model<IServiceBill>(
+const Invoice = mongoose.model<IInvoice>(
   "ServiceBill",
   serviceBillSchema
 );
 
-export default ServiceBill;
+export default Invoice;

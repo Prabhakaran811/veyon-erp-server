@@ -2,7 +2,7 @@
 import { Request, Response } from "express";
 import mongoose from "mongoose";
 
-import ServiceBill from "../models/serviceBill.model";
+import Invoice from "../models/invoice.model";
 import Customer from "../models/customer.model";
 import Project from "../models/project.model";
 import DeliveryChallan from "../models/deliveryChallan.model";
@@ -140,15 +140,15 @@ const calculateBill = (body: any) => {
   };
 };
 
-const populateServiceBill = (id: string | mongoose.Types.ObjectId) =>
-  ServiceBill.findById(id)
+const populateInvoice = (id: string | mongoose.Types.ObjectId) =>
+  Invoice.findById(id)
     .populate("deliveryChallan", "challanNumber challanDate status")
     .populate("serviceReport", "serviceReportNumber serviceDate status")
     .populate("customer", "customerCode customerLegalName gstin")
     .populate("project", "projectCode projectName");
 
 // CREATE SERVICE BILL
-export const createServiceBill = async (
+export const createInvoice = async (
   req: Request,
   res: Response
 ): Promise<void> => {
@@ -198,7 +198,7 @@ export const createServiceBill = async (
 
     const financials = calculateBill(body);
 
-    const bill = await ServiceBill.create({
+    const bill = await Invoice.create({
       invoiceNumber: body.invoiceNumber,
       invoiceDate: body.invoiceDate,
       paymentDueDate: body.paymentDueDate,
@@ -218,7 +218,7 @@ export const createServiceBill = async (
       ...financials
     });
 
-    const result = await populateServiceBill(bill._id);
+    const result = await populateInvoice(bill._id);
 
     res.status(201).json({
       success: true,
@@ -242,12 +242,12 @@ export const createServiceBill = async (
 };
 
 // GET ALL SERVICE BILLS
-export const getServiceBills = async (
+export const getInvoices = async (
   req: Request,
   res: Response
 ): Promise<void> => {
   try {
-    const bills = await ServiceBill.find()
+    const bills = await Invoice.find()
       .populate("deliveryChallan", "challanNumber challanDate status")
       .populate("serviceReport", "serviceReportNumber serviceDate status")
       .populate("customer", "customerCode customerLegalName")
@@ -268,7 +268,7 @@ export const getServiceBills = async (
 };
 
 // GET SERVICE BILL BY ID
-export const getServiceBillById = async (
+export const getInvoiceById = async (
   req: Request,
   res: Response
 ): Promise<void> => {
@@ -283,7 +283,7 @@ export const getServiceBillById = async (
       return;
     }
 
-    const bill = await populateServiceBill(id);
+    const bill = await populateInvoice(id);
 
     if (!bill) {
       res.status(404).json({
@@ -306,7 +306,7 @@ export const getServiceBillById = async (
 };
 
 // UPDATE SERVICE BILL
-export const updateServiceBill = async (
+export const updateInvoice = async (
   req: Request,
   res: Response
 ): Promise<void> => {
@@ -322,7 +322,7 @@ export const updateServiceBill = async (
       return;
     }
 
-    const existingBill = await ServiceBill.findById(id);
+    const existingBill = await Invoice.findById(id);
 
     if (!existingBill) {
       res.status(404).json({
@@ -431,7 +431,7 @@ export const updateServiceBill = async (
       updateData.serviceReport = report?._id ?? null;
     }
 
-    const updatedBill = await ServiceBill.findByIdAndUpdate(
+    const updatedBill = await Invoice.findByIdAndUpdate(
       id,
       updateData,
       {
@@ -466,7 +466,7 @@ export const updateServiceBill = async (
 };
 
 // DELETE SERVICE BILL
-export const deleteServiceBill = async (
+export const deleteInvoice = async (
   req: Request,
   res: Response
 ): Promise<void> => {
@@ -481,7 +481,7 @@ export const deleteServiceBill = async (
       return;
     }
 
-    const bill = await ServiceBill.findByIdAndDelete(id);
+    const bill = await Invoice.findByIdAndDelete(id);
 
     if (!bill) {
       res.status(404).json({
