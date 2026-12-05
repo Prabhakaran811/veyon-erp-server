@@ -18,6 +18,8 @@ import employeeLeaveRoutes from "./routes/employeeLeave.routes";
 import workCalendarRoutes from "./routes/workCalendar.routes";
 import employeeWorkspaceRoutes from "./routes/employeeWorkspace.routes";
 import companyDetailsRoutes from "./routes/companyDetails.routes";
+import employeeTaskRoutes from "./routes/employeeTask.routes";
+import adminAuthRoutes from "./routes/adminAuth.routes";
 
 const app = express();
 
@@ -69,6 +71,8 @@ app.use("/api/employee-leaves", employeeLeaveRoutes);
 app.use("/api/work-calendar", workCalendarRoutes);
 app.use("/api/employee-workspace", employeeWorkspaceRoutes);
 app.use("/api/company-details", companyDetailsRoutes);
+app.use("/api/employee-tasks", employeeTaskRoutes);
+app.use("/api/auth", adminAuthRoutes);
 
 // Health check
 app.get("/api/health", (req, res) => {
