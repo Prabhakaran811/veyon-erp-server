@@ -19,7 +19,6 @@ import workCalendarRoutes from "./routes/workCalendar.routes";
 import employeeWorkspaceRoutes from "./routes/employeeWorkspace.routes";
 import companyDetailsRoutes from "./routes/companyDetails.routes";
 import employeeTaskRoutes from "./routes/employeeTask.routes";
-import adminAuthRoutes from "./routes/adminAuth.routes";
 
 const app = express();
 
@@ -43,7 +42,7 @@ app.use(cors({
     }
   },
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "X-Calendar-Admin-Key", "X-Company-Admin-Key"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Calendar-Admin-Key", "X-Company-Admin-Key", "X-Employee-Task-Admin-Key"],
   credentials: true
 }));
 
@@ -72,7 +71,6 @@ app.use("/api/work-calendar", workCalendarRoutes);
 app.use("/api/employee-workspace", employeeWorkspaceRoutes);
 app.use("/api/company-details", companyDetailsRoutes);
 app.use("/api/employee-tasks", employeeTaskRoutes);
-app.use("/api/auth", adminAuthRoutes);
 
 // Health check
 app.get("/api/health", (req, res) => {
