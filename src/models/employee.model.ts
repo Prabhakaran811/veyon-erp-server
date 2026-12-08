@@ -19,6 +19,9 @@ export type EmploymentStatus =
 
 export interface IEmployee extends Document {
   employeeCode: string;
+  mobileUsername?: string;
+  mobilePasswordHash?: string;
+  mobileSessionVersion?: string;
   employeeName: string;
   gender?: EmployeeGender;
   dateOfBirth?: Date;
@@ -53,6 +56,10 @@ const employeeSchema = new Schema<IEmployee>(
       trim: true,
       uppercase: true
     },
+
+    mobileUsername: { type: String, trim: true, lowercase: true, unique: true, sparse: true },
+    mobilePasswordHash: { type: String, select: false },
+    mobileSessionVersion: { type: String, select: false },
 
     employeeName: {
       type: String,

@@ -3,6 +3,7 @@ import { Request, Response } from "express";
 import mongoose from "mongoose";
 
 import Employee, { SHIFT_TIME_PATTERN } from "../models/employee.model";
+import { prepareEmployeeCredentials } from "../services/employeeCredentials.service";
 
 const employeeFields = [
   "employeeCode",
@@ -111,7 +112,9 @@ export const createEmployee = async (
       delete employeeData.emailAddress;
     }
 
-    const employee = await Employee.create(employeeData);
+    const credentials = await prepareEmployeeCredentials(req, res);
+    if (!credentials) return;
+    const employee = await Employee.create({ ...employeeData, ...credentials });
 
     const result = await Employee.findById(employee._id)
       .populate("reportingManager", "employeeCode employeeName designation");
@@ -125,7 +128,7 @@ export const createEmployee = async (
     if (error.code === 11000) {
       res.status(409).json({
         success: false,
-        message: "Employee Code already exists"
+        message: error.keyPattern?.mobileUsername ? "Employee username already exists" : "Employee Code already exists"
       });
       return;
     }
@@ -251,9 +254,11 @@ export const updateEmployee = async (
       updateData.emailAddress = undefined;
     }
 
+    const credentials = await prepareEmployeeCredentials(req, res);
+    if (!credentials) return;
     const updatedEmployee = await Employee.findByIdAndUpdate(
       id,
-      updateData,
+      { ...updateData, ...credentials },
       {
         new: true,
         runValidators: true
@@ -272,7 +277,7 @@ export const updateEmployee = async (
     if (error.code === 11000) {
       res.status(409).json({
         success: false,
-        message: "Employee Code already exists"
+        message: error.keyPattern?.mobileUsername ? "Employee username already exists" : "Employee Code already exists"
       });
       return;
     }

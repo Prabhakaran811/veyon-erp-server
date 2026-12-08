@@ -1,16 +1,22 @@
 import jwt from "jsonwebtoken";
+import bcrypt from "bcrypt";
+import { randomBytes } from "node:crypto";
 import { Router, type ErrorRequestHandler, type RequestHandler } from "express";
 import { Types } from "mongoose";
 import { z } from "zod";
 import Employee from "../models/employee.model";
+import EmployeeSession from "../models/employeeSession.model";
 import EmployeeTask, { TASK_STATUSES } from "../models/employeeTask.model";
 import { markAttendance } from "../controllers/employeeLeave.controller";
 import { applyShiftAction, getWorkShift, SHIFT_ACTIONS, ShiftConflict } from "../services/workShift.service";
+import { mobilePassword, mobileUsername } from "../services/employeeCredentials.service";
+import { employeeTravelRoutes } from "./travelVisit.routes";
 
 const router = Router();
 const objectId = z.string().regex(/^[a-f\d]{24}$/i);
 const loginSchema = z.object({
-  employeeCode: z.string().trim().min(1).max(50),
+  username: mobileUsername,
+  password: mobilePassword,
 });
 const taskSchema = z.object({
   title: z.string().trim().min(1).max(120),
@@ -21,15 +27,16 @@ const taskSchema = z.object({
 const audience = "veyon-employee-workspace";
 const employeeFields = "employeeCode employeeName department designation";
 const choices = "_id employeeCode employeeName";
+const dummyHash = bcrypt.hashSync(randomBytes(32).toString("hex"), 12);
 const loginWindows = new Map<string, { count: number; expires: number }>();
 const windowMs = 15 * 60_000;
 
-function allowLogin(ip: string, code: string) {
+function allowLogin(ip: string, username: string) {
   const now = Date.now();
   for (const [key, value] of loginWindows) {
     if (value.expires <= now) loginWindows.delete(key);
   }
-  const keys = [{ key: `ip:${ip}`, limit: 60 }, { key: `code:${code}`, limit: 10 }];
+  const keys = [{ key: `ip:${ip}`, limit: 60 }, { key: `username:${username}`, limit: 10 }];
   if (loginWindows.size >= 10_000 || keys.some(({ key, limit }) => (loginWindows.get(key)?.count ?? 0) >= limit)) {
     return false;
   }
@@ -47,6 +54,7 @@ const sessionSecret = () => {
 };
 
 router.post("/login", async (req, res) => {
+  res.set("Cache-Control", "no-store");
   const secret = sessionSecret();
   if (!secret) {
     res.status(503).json({ message: "Employee sign-in is unavailable." });
@@ -54,24 +62,27 @@ router.post("/login", async (req, res) => {
   }
   const input = loginSchema.safeParse(req.body);
   if (!input.success) {
-    res.status(400).json({ message: "Enter a valid employee code." });
+    res.status(400).json({ message: "Enter your employee username and password." });
     return;
   }
-  const code = input.data.employeeCode.toUpperCase();
-  if (!allowLogin(req.ip ?? "unknown", code)) {
+  const { username, password } = input.data;
+  if (!allowLogin(req.ip ?? "unknown", username)) {
     res.status(429).json({ message: "Too many sign-in attempts. Try again in 15 minutes." });
     return;
   }
-  const employee = await Employee.findOne({ employeeCode: code, employmentStatus: "Active" })
-    .select(employeeFields).lean();
-  if (!employee) {
-    res.status(401).json({ message: "Employee code not found or inactive." });
+  const employee = await Employee.findOne({ mobileUsername: username, employmentStatus: "Active" })
+    .select(`${employeeFields} +mobilePasswordHash +mobileSessionVersion`).lean();
+  const matches = await bcrypt.compare(password, employee?.mobilePasswordHash ?? dummyHash);
+  if (!employee?.mobilePasswordHash || !employee.mobileSessionVersion || !matches) {
+    res.status(401).json({ message: "Invalid username or password." });
     return;
   }
-  const token = jwt.sign({}, secret, {
-    algorithm: "HS256", subject: String(employee._id), audience, expiresIn: "8h",
+  const session = await EmployeeSession.create({ employee: employee._id });
+  const token = jwt.sign({ version: employee.mobileSessionVersion }, secret, {
+    algorithm: "HS256", subject: String(employee._id), audience, jwtid: String(session._id),
   });
-  res.set("Cache-Control", "no-store").json({ data: { token, employee } });
+  const { _id, employeeCode, employeeName, department, designation } = employee;
+  res.json({ data: { token, employee: { _id, employeeCode, employeeName, department, designation } } });
 });
 
 const requireEmployee: RequestHandler = async (req, res, next) => {
@@ -82,26 +93,45 @@ const requireEmployee: RequestHandler = async (req, res, next) => {
     return;
   }
   let employeeId: string;
+  let version: string;
+  let sessionId: string | undefined;
   try {
     const claims = jwt.verify(authorization.slice(7), secret, { audience, algorithms: ["HS256"] });
-    if (typeof claims === "string" || !claims.sub || !objectId.safeParse(claims.sub).success) {
+    if (typeof claims === "string" || !claims.sub || !objectId.safeParse(claims.sub).success ||
+        typeof claims.version !== "string" ||
+        (claims.jti ? !objectId.safeParse(claims.jti).success : typeof claims.exp !== "number")) {
       throw new Error("Invalid employee session");
     }
     employeeId = claims.sub;
+    version = claims.version;
+    sessionId = claims.jti;
   } catch {
     res.status(401).json({ message: "Your session has expired. Sign in again." });
     return;
   }
-  const employee = await Employee.exists({ _id: employeeId, employmentStatus: "Active" });
-  if (!employee) {
+  const [employee, activeSession] = await Promise.all([
+    Employee.exists({ _id: employeeId, employmentStatus: "Active", mobileSessionVersion: version }),
+    sessionId ? EmployeeSession.exists({ _id: sessionId, employee: employeeId }) : true,
+  ]);
+  if (!employee || !activeSession) {
     res.status(401).json({ message: "Your session has expired. Sign in again." });
     return;
   }
   res.locals.employeeId = employee._id;
+  res.locals.employeeSessionId = sessionId;
   next();
 };
 
 router.use(requireEmployee);
+router.use("/travel-visits", employeeTravelRoutes);
+
+router.post("/logout", async (_req, res) => {
+  const sessionId = res.locals.employeeSessionId as string | undefined;
+  if (sessionId) {
+    await EmployeeSession.deleteOne({ _id: sessionId, employee: res.locals.employeeId });
+  }
+  res.sendStatus(204);
+});
 
 router.post("/attendance", (req, res) => {
   req.body = { employeeId: String(res.locals.employeeId) };
