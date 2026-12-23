@@ -11,6 +11,7 @@ import { markAttendance } from "../controllers/employeeLeave.controller";
 import { applyShiftAction, getWorkShift, SHIFT_ACTIONS, ShiftConflict } from "../services/workShift.service";
 import { mobilePassword, mobileUsername } from "../services/employeeCredentials.service";
 import { employeeTravelRoutes } from "./travelVisit.routes";
+import { employeeInventoryRoutes } from "./inventory.routes";
 
 const router = Router();
 const objectId = z.string().regex(/^[a-f\d]{24}$/i);
@@ -124,6 +125,7 @@ const requireEmployee: RequestHandler = async (req, res, next) => {
 
 router.use(requireEmployee);
 router.use("/travel-visits", employeeTravelRoutes);
+router.use("/inventory", employeeInventoryRoutes);
 
 router.post("/logout", async (_req, res) => {
   const sessionId = res.locals.employeeSessionId as string | undefined;
