@@ -20,6 +20,7 @@ import employeeWorkspaceRoutes from "./routes/employeeWorkspace.routes";
 import companyDetailsRoutes from "./routes/companyDetails.routes";
 import employeeTaskRoutes from "./routes/employeeTask.routes";
 import { adminTravelRoutes } from "./routes/travelVisit.routes";
+import salesLeadRoutes from "./routes/salesLead.routes";
 
 const app = express();
 
@@ -73,6 +74,7 @@ app.use("/api/employee-workspace", employeeWorkspaceRoutes);
 app.use("/api/company-details", companyDetailsRoutes);
 app.use("/api/employee-tasks", employeeTaskRoutes);
 app.use("/api/travel-visits", adminTravelRoutes);
+app.use("/api/sales-leads", salesLeadRoutes);
 
 // Health check
 app.get("/api/health", (req, res) => {

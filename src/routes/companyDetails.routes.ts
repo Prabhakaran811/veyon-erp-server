@@ -29,7 +29,7 @@ const profile = z.strictObject({
 });
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
-const requireCompanyAdmin: RequestHandler = (req, res, next) => {
+export const requireCompanyAdmin: RequestHandler = (req, res, next) => {
   const key = process.env.COMPANY_DETAILS_ADMIN_KEY;
   if (!key || key.length < 32) {
     res.status(503).json({ success: false, message: "Company details editing is unavailable. Configure the server admin key." });
